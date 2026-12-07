@@ -1,0 +1,50 @@
+---
+import { SITE_CONFIG } from '../config';
+
+const currentYear = new Date().getFullYear();
+const yearText =
+  currentYear > SITE_CONFIG.footer.since
+    ? `${SITE_CONFIG.footer.since}–${currentYear}`
+    : `${SITE_CONFIG.footer.since}`;
+---
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      © {yearText} {SITE_CONFIG.author} · {SITE_CONFIG.title}
+      {
+        SITE_CONFIG.footer.icp && (
+          <>
+            {' · '}
+            <a
+              href="https://beian.miit.gov.cn/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {SITE_CONFIG.footer.icp}
+            </a>
+          </>
+        )
+      }
+    </div>
+    <div class="footer-links">
+      {SITE_CONFIG.links.rss && <a href={SITE_CONFIG.links.rss}>RSS 订阅</a>}
+      {
+        SITE_CONFIG.links.github && (
+          <a
+            href={SITE_CONFIG.links.github}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        )
+      }
+      {
+        SITE_CONFIG.links.email && (
+          <a href={`mailto:${SITE_CONFIG.links.email}`}>联系我</a>
+        )
+      }
+    </div>
+  </div>
+</footer>

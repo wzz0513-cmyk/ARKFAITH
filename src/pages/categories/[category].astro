@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import {
+  getPublishedPosts,
+  getCategoryCounts,
+  type BlogPost,
+} from '../../utils/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  const categories = getCategoryCounts(posts);
+
+  return categories.map(({ name }) => ({
+    params: { category: name },
+    props: {
+      category: name,
+      posts: posts.filter((post) => (post.data.category || '随笔') === name),
+    },
+  }));
+}
+
+interface Props {
+  category: string;
+  posts: BlogPost[];
+}
+
+const { category, posts } = Astro.props;
+---
+
+<BaseLayout title={`分类：${category}`} description={`「${category}」分类下的全部文章。`}>
+  <header class="page-header">
+    <div style="margin-bottom: 0.65rem;">
+      <a href="/categories" class="section-more">← 返回全部分类</a>
+    </div>
+    <h1 class="page-title">{category}</h1>
+    <p class="page-desc">该分类下共有 {posts.length} 篇文章。</p>
+  </header>
+
+  <div class="post-list">
+    {posts.map((post) => <PostCard post={post} />)}
+  </div>
+</BaseLayout>

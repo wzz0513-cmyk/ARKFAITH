@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { SITE_CONFIG } from '../config';
+import { getPublishedPosts, getCategoryCounts } from '../utils/posts';
+
+const allPosts = await getPublishedPosts();
+const recentPosts = allPosts.slice(0, SITE_CONFIG.recentPostsCount);
+const categories = getCategoryCounts(allPosts);
+---
+
+<BaseLayout>
+  <section class="hero">
+    <div class="hero-badge">
+      <span>共 {allPosts.length} 篇文章</span>
+      <span>·</span>
+      <span>{categories.length} 个分类</span>
+    </div>
+    <h1 class="hero-title">{SITE_CONFIG.heroTitle}</h1>
+    <p class="hero-subtitle">{SITE_CONFIG.heroSubtitle}</p>
+    <div class="hero-actions">
+      <a href="/blog" class="btn btn-primary">浏览全部文章</a>
+      <a href="/search" class="btn">站内搜索</a>
+      <a href="/categories" class="btn">按分类查看</a>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-header">
+      <h2 class="section-title">最新文章</h2>
+      <a href="/blog" class="section-more">查看全部 →</a>
+    </div>
+
+    {
+      recentPosts.length > 0 ? (
+        <div class="post-list">
+          {recentPosts.map((post) => (
+            <PostCard post={post} />
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          还没有文章，试着在 <code>src/content/blog/</code> 下新建一个 Markdown 文件吧。
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>
