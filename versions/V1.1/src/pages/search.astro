@@ -1,0 +1,174 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="站内搜索" description="按标题、分类、标签或正文关键词快速检索博客文章。">
+  <header class="page-header">
+    <h1 class="page-title">站内搜索</h1>
+    <p class="page-desc">输入关键词，即时搜索所有文章的标题、标签与正文内容。</p>
+  </header>
+
+  <div class="search-box">
+    <svg
+      class="search-icon"
+      xmlns="http://www.w3.org/2000/svg"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8"></circle>
+      <path d="m21 21-4.3-4.3"></path>
+    </svg>
+    <input
+      type="search"
+      id="search-input"
+      class="search-input"
+      placeholder="输入关键词（例如：Markdown、部署、随笔）..."
+      autocomplete="off"
+      autofocus
+    />
+  </div>
+
+  <div id="search-status" class="search-status">输入关键词开始搜索</div>
+  <div id="search-results" class="post-list"></div>
+</BaseLayout>
+
+<script>
+  interface SearchItem {
+    id: string;
+    url: string;
+    title: string;
+    description: string;
+    category: string;
+    tags: string[];
+    date: string;
+    content: string;
+  }
+
+  const input = document.getElementById('search-input') as HTMLInputElement | null;
+  const statusEl = document.getElementById('search-status');
+  const resultsEl = document.getElementById('search-results');
+
+  let indexData: SearchItem[] | null = null;
+
+  function escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function highlight(text: string, terms: string[]): string {
+    let safe = escapeHtml(text);
+    for (const term of terms) {
+      if (!term) continue;
+      const re = new RegExp(`(${escapeRegExp(escapeHtml(term))})`, 'gi');
+      safe = safe.replace(re, '<mark>$1</mark>');
+    }
+    return safe;
+  }
+
+  function buildSnippet(item: SearchItem, terms: string[]): string {
+    const source = item.description || item.content;
+    const lowerContent = item.content.toLowerCase();
+    for (const term of terms) {
+      const pos = lowerContent.indexOf(term.toLowerCase());
+      if (pos !== -1) {
+        const start = Math.max(0, pos - 36);
+        const end = Math.min(item.content.length, pos + term.length + 74);
+        const prefix = start > 0 ? '...' : '';
+        const suffix = end < item.content.length ? '...' : '';
+        return `${prefix}${item.content.slice(start, end)}${suffix}`;
+      }
+    }
+    return source.slice(0, 120) + (source.length > 120 ? '...' : '');
+  }
+
+  async function ensureIndex(): Promise<SearchItem[]> {
+    if (indexData) return indexData;
+    const res = await fetch('/search-index.json');
+    indexData = (await res.json()) as SearchItem[];
+    return indexData;
+  }
+
+  async function runSearch(rawQuery: string) {
+    if (!statusEl || !resultsEl) return;
+    const query = rawQuery.trim();
+    const url = new URL(window.location.href);
+    if (query) {
+      url.searchParams.set('q', query);
+    } else {
+      url.searchParams.delete('q');
+    }
+    window.history.replaceState({}, '', url);
+
+    const items = await ensureIndex();
+
+    if (!query) {
+      statusEl.textContent = `当前共有 ${items.length} 篇文章可供检索`;
+      resultsEl.innerHTML = '';
+      return;
+    }
+
+    const terms = query.split(/\s+/).filter(Boolean);
+    const matched = items.filter((item) => {
+      const haystack = `${item.title} ${item.description} ${item.category} ${item.tags.join(' ')} ${item.content}`.toLowerCase();
+      return terms.every((t) => haystack.includes(t.toLowerCase()));
+    });
+
+    statusEl.textContent = `找到 ${matched.length} 篇与「${query}」相关的文章`;
+
+    if (matched.length === 0) {
+      resultsEl.innerHTML =
+        '<div class="empty-state">没有找到匹配的文章，换个关键词试试吧。</div>';
+      return;
+    }
+
+    resultsEl.innerHTML = matched
+      .map((item) => {
+        const snippet = buildSnippet(item, terms);
+        const tagsHtml = item.tags
+          .map((tag) => `<span class="tag-pill">#${highlight(tag, terms)}</span>`)
+          .join('');
+        return `
+          <article class="post-card">
+            <a href="${escapeHtml(item.url)}" style="display: block;">
+              <div class="post-card-top">
+                <time>${escapeHtml(item.date)}</time>
+                <span aria-hidden="true">·</span>
+                <span class="post-category-badge">${highlight(item.category, terms)}</span>
+              </div>
+              <h2 class="post-card-title">${highlight(item.title, terms)}</h2>
+              <p class="post-card-desc">${highlight(snippet, terms)}</p>
+              ${tagsHtml ? `<div class="post-card-tags">${tagsHtml}</div>` : ''}
+            </a>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  input?.addEventListener('input', (e) => {
+    const value = (e.target as HTMLInputElement).value;
+    void runSearch(value);
+  });
+
+  // 支持从 URL ?q=xxx 进入时自动搜索
+  const initialQuery = new URLSearchParams(window.location.search).get('q') || '';
+  if (input && initialQuery) {
+    input.value = initialQuery;
+  }
+  void runSearch(initialQuery);
+</script>

@@ -1,0 +1,143 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  getPublishedPosts,
+  formatDate,
+  getReadingTime,
+  type BlogPost,
+} from '../../utils/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      prevPost: posts[index + 1] ?? null,
+      nextPost: posts[index - 1] ?? null,
+    },
+  }));
+}
+
+interface Props {
+  post: BlogPost;
+  prevPost: BlogPost | null;
+  nextPost: BlogPost | null;
+}
+
+const { post, prevPost, nextPost } = Astro.props;
+const { Content, headings } = await render(post);
+const readingTime = getReadingTime(post.body);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+<BaseLayout title={post.data.title} description={post.data.description}>
+  <article>
+    <header class="article-header">
+      <div class="article-meta">
+        <a
+          href={`/categories/${encodeURIComponent(post.data.category)}/`}
+          class="post-category-badge"
+        >
+          {post.data.category}
+        </a>
+        <time datetime={post.data.pubDate.toISOString()}>
+          发布于 {formatDate(post.data.pubDate)}
+        </time>
+        {
+          post.data.updatedDate && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time datetime={post.data.updatedDate.toISOString()}>
+                更新于 {formatDate(post.data.updatedDate)}
+              </time>
+            </>
+          )
+        }
+        <span aria-hidden="true">·</span>
+        <span>约 {readingTime} 分钟阅读</span>
+      </div>
+
+      <h1 class="article-title">{post.data.title}</h1>
+      {post.data.description && <p class="article-desc">{post.data.description}</p>}
+
+      {
+        post.data.tags.length > 0 && (
+          <div class="post-card-tags">
+            {post.data.tags.map((tag) => (
+              <a
+                href={`/tags/${encodeURIComponent(tag)}/`}
+                class="tag-pill"
+              >
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    {
+      tocHeadings.length >= 2 && (
+        <details class="toc-box" open>
+          <summary>文章目录</summary>
+          <ul class="toc-list">
+            {tocHeadings.map((h) => (
+              <li class:list={['toc-item', `toc-depth-${h.depth}`]}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {
+      (prevPost || nextPost) && (
+        <nav class="post-nav" aria-label="文章翻页">
+          {prevPost ? (
+            <a href={`/blog/${prevPost.id}/`} class="post-nav-card">
+              <span class="post-nav-label">← 上一篇</span>
+              <span class="post-nav-title">{prevPost.data.title}</span>
+            </a>
+          ) : (
+            <div />
+          )}
+          {nextPost && (
+            <a href={`/blog/${nextPost.id}/`} class="post-nav-card next">
+              <span class="post-nav-label">下一篇 →</span>
+              <span class="post-nav-title">{nextPost.data.title}</span>
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</BaseLayout>
+
+<script>
+  // 为代码块添加「复制」按钮
+  document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy-btn';
+    btn.textContent = '复制';
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = '已复制';
+        setTimeout(() => (btn.textContent = '复制'), 1600);
+      } catch {
+        btn.textContent = '复制失败';
+        setTimeout(() => (btn.textContent = '复制'), 1600);
+      }
+    });
+    pre.appendChild(btn);
+  });
+</script>
