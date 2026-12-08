@@ -25,6 +25,7 @@ if (fs.existsSync(targetDir)) {
 const itemsToCopy = [
   'src',
   'public',
+  'workers',
   'astro.config.ts',
   'package.json',
   'tsconfig.json',
